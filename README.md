@@ -1,4 +1,4 @@
-Here is a complete, copy-paste-ready **`README.md`** formatted specifically for your GitHub repository:
+
 
 ```markdown
 # 🎨 ARTISAN (SIH26090)
