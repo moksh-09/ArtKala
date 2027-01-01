@@ -1,216 +1,166 @@
+# ARTISAN / ARTKALA (SIH26090)
 
+Market linkage, smart cataloging, and cluster fulfillment platform built for Smart India Hackathon problem statement **SIH26090**.
 
-```markdown
-# 🎨 ARTISAN (SIH26090)
-> **AI-Driven Market Linkage and Smart Cataloging Platform for Marginalized Artisans**  
-> *"From craft knowledge to digital commerce."*
+Live frontend deployment: [art-kala.vercel.app](https://art-kala.vercel.app)
 
----
+![ARTKALA Marketplace Home](docs/screenshots/artkala_home.png)
 
-## 📌 Overview
+## What it does
 
-**ARTISAN** is an AI-powered commerce enablement and market-linkage platform designed to solve **SIH Problem Statement SIH26090**. 
+ARTISAN connects rural craft makers with individual and enterprise buyers around verified production capacity instead of static product listings:
 
-Unlike generic marketplaces, ARTISAN makes artisan capability **understandable, verifiable, and discoverable** by enterprise buyers through:
-1. **Speak → Sell**: Multimodal voice-first product cataloging in regional Indian languages (Marathi, Hindi, Bengali, Tamil, etc.).
-2. **Evidence-Backed Capability Twin**: Dynamic tracking of an artisan’s *Claimed*, *Verified*, and *Observed* production capacity.
-3. **AI Demand Matching & Cluster Fulfillment**: Natural-language bulk RFQ matching with cluster consortium capacity allocation across multiple village makers.
-4. **Local Open-Source AI**: On-device Whisper ASR, NLLB (English ⇄ Hindi translation), and Ollama (`gemma3:4b`) vision-catalog generation.
-5. **Two-Sided Trust & Dispute Audit**: Cryptographic inspection checklists and transparent dispute evidence timelines.
+- **Voice and photo cataloging:** Artisans upload a workbench photo and record or type a product description. The backend runs OpenCV image enhancement (`POST /ai/image-enhance`), optional local `faster-whisper` ASR (`POST /ai/transcribe`), optional Ollama (`gemma3:4b`) or OpenAI-compatible catalog extraction, and English/Hindi NLLB translation (`POST /ai/translate`).
+- **Hunar Capability Twin:** Tracks claimed, verified, and quality-observed capacity per artisan (`/hunar/{artisan_id}`), updated when orders pass quality checks (`POST /quality/check`).
+- **B2B demand matching and cluster allocation:** Parses bulk buyer requirements (`/buyer/requirements`), scores artisans (`/matching/{requirement_id}`), and splits large orders across a cluster's member makers (`/clusters/{cluster_id}/allocate`).
+- **Cost-plus and benchmark pricing:** Computes transparent pricing floors and comparable ranges (`POST /pricing/estimate`, `POST /pricing/estimate-upload`) from material, labor, packaging, logistics, and `data/market_benchmarks.json`.
 
----
+## Interface previews
 
-## 📂 Repository Structure
+| Artisan Studio (`/artisan`) | B2B Cluster Allocation (`/business`) |
+| :---: | :---: |
+| ![ARTKALA Artisan Studio](docs/screenshots/artkala_artisan.png) | ![ARTKALA B2B Cluster Allocation](docs/screenshots/artkala_business.png) |
+
+## Repository structure
 
 ```text
-├── SIH_artisians_backend/       # FastAPI REST API, Database & AI Pipeline
-│   ├── app/                     # API routers, DB models, AI services
-│   ├── data/                    # Market benchmarks & demo seed datasets
-│   ├── scripts/                 # Database seed & test scripts
-│   ├── requirements.txt         # Core backend dependencies
-│   ├── requirements-ai.txt      # Optional local AI dependencies (Whisper, NLLB, etc.)
-│   └── .env.example             # Backend configuration template
-│
-└── SIH_artkala_frontend/        # Next.js App Router, Tailwind CSS, Craft Cockpit
-    ├── src/                     # React components, pages, stores
-    ├── public/                  # Static assets & media
-    ├── package.json             # Frontend dependencies
-    └── .env.local               # Frontend API target configuration
+├── SIH_artisians_backend/          # FastAPI API, SQLAlchemy models, Alembic, OpenCV & local AI services
+│   ├── app/
+│   │   ├── api/                    # Routers: ai, artisans, buyers, clusters, graph, hunar, matching, orders, pricing, products, quality
+│   │   ├── models/                 # SQLAlchemy ORM entities
+│   │   ├── schemas/                # Pydantic request/response schemas
+│   │   └── services/               # Image, ASR, translation, LLM, pricing, matching, allocation & Neo4j adapters
+│   ├── alembic/                    # Database migrations (configured in alembic.ini)
+│   ├── data/market_benchmarks.json # Benchmark comparables dataset
+│   ├── scripts/seed_demo.py        # Synthetic demo data seeder (CL_MH_BAMBOO, ART001-ART004, REQ_DEMO_2000)
+│   ├── tests/                      # Pytest backend suite
+│   ├── requirements.txt            # Core FastAPI, SQLAlchemy, Alembic & OpenCV dependencies
+│   ├── requirements-ai.txt         # Optional local Whisper, Transformers, Torch & Sentence-Transformers
+│   └── .env.example                # Backend environment template (defaults to SQLite artisan.db)
+├── SIH_artkala_frontend/           # Next.js 16 App Router, React 19, Tailwind CSS 4, Three.js
+│   ├── src/app/                    # App Router pages (/, /auth, /artisan, /business, /shop, /cart)
+│   └── public/images/              # Static assets including artisan-potter-hero.jpg
+└── docs/screenshots/               # Captured live UI screenshots
 ```
 
----
+## Prerequisites
 
-## ⚙️ System Prerequisites
+- Git
+- Python 3.11 or 3.12+
+- Node.js 18+ or 20 LTS and npm
+- Optional: FFmpeg (audio uploads) and [Ollama](https://ollama.com/) (`ollama run gemma3:4b`) for local multimodal catalog generation
 
-Ensure you have the following installed on your machine:
+## Local setup
 
-| Requirement | Minimum Version | Installation Link / Command |
-| :--- | :--- | :--- |
-| **Git** | Latest | `git --version` ([Download](https://git-scm.com/)) |
-| **Python** | **3.11** or **3.12** | `python3 --version` ([Download](https://www.python.org/downloads/)) |
-| **Node.js** | **v18.x** or **v20.x LTS** | `node -v` ([Download](https://nodejs.org/)) |
-| **npm** | **v9.x+** | `npm -v` (included with Node.js) |
-| **FFmpeg** *(Optional)* | Latest | `brew install ffmpeg` / `winget install Gyan.FFmpeg` |
-| **Ollama** *(Optional)* | Latest | For local Gemma vision LLM ([Download](https://ollama.com/)) |
-
----
-
-
-## 🧠 Enabling Local AI & LLM Models
-
-ARTISAN is built to operate with local, open-source AI models:
-
-### 1. English ⇄ Hindi Translation (NLLB)
-1. Install `pip install -r requirements-ai.txt`
-2. In `SIH_artisians_backend/.env`, set:
-   ```dotenv
-   ENABLE_LOCAL_TRANSLATION=true
-   TRANSLATION_MODEL=facebook/nllb-200-distilled-600M
-   ```
-3. The backend will automatically translate product titles, stories, and attributes into authentic Hindi Devanagari script.
-
-### 2. Multimodal Vision & Catalog Generation (Ollama Gemma 3:4b)
-1. Install Ollama from [ollama.com](https://ollama.com) (or `brew install ollama` on macOS).
-2. Download and run the model:
-   ```bash
-   ollama run gemma3:4b
-   ```
-3. In `SIH_artisians_backend/.env`, set:
-   ```dotenv
-   ENABLE_OLLAMA=true
-   OLLAMA_MODEL=gemma3:4b
-   OLLAMA_BASE_URL=http://localhost:11434
-   ```
-
-### 3. Speech-to-Text (Faster-Whisper)
-In `SIH_artisians_backend/.env`, set:
-```dotenv
-ENABLE_LOCAL_WHISPER=true
-WHISPER_MODEL=small
-```
-
----
-## 🚀 Quickstart Guide
-
-### 1. Clone the Repository
+### 1. Clone the repository
 
 ```bash
-git clone https://github.com/<your-username>/<your-repo-name>.git
-cd <your-repo-name>
+git clone https://github.com/moksh-09/ArtKala.git
+cd ArtKala
 ```
 
----
-
-### 2. Backend Setup (FastAPI + Database)
-
-Open your terminal and navigate to the backend directory:
+### 2. Backend (`SIH_artisians_backend`)
 
 ```bash
 cd SIH_artisians_backend
-```
-
-#### A. Create and Activate a Python Virtual Environment
-- **macOS / Linux:**
-  ```bash
-  python3 -m venv .venv
-  source .venv/bin/activate
-  ```
-- **Windows (Command Prompt):**
-  ```cmd
-  python -m venv .venv
-  .venv\Scripts\activate.bat
-  ```
-- **Windows (PowerShell):**
-  ```powershell
-  python -m venv .venv
-  .venv\Scripts\Activate.ps1
-  ```
-
-#### B. Install Python Dependencies
-```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install --upgrade pip
-
-# Install Core Backend Dependencies (FastAPI, OpenCV, Database, etc.)
 pip install -r requirements.txt
 ```
 
-*( run local Speech-to-Text and NLLB Hindi Translation on your machine without cloud APIs):*
-```bash
-pip install -r requirements-ai.txt
-```
+Configure environment variables and seed demo data (uses local SQLite `artisan.db` by default, so PostgreSQL and Docker are not required):
 
-#### C. Configure Environment Variables
 ```bash
 cp .env.example .env
-```
-> **Note:** The default `.env` uses a local SQLite database (`artisan.db`) out-of-the-box. You do **not** need to install PostgreSQL or Docker to get started!
-
-#### D. Seed Sample Craft Data (Artisans, Clusters & Catalog)
-```bash
 python scripts/seed_demo.py
-```
-
-#### E. Start the Backend API Server
-```bash
 uvicorn app.main:app --reload --port 8000
 ```
-- API Documentation (Swagger UI): [http://localhost:8000/docs](http://localhost:8000/docs)
-- Provider Status Check: [http://localhost:8000/ai/status](http://localhost:8000/ai/status)
 
----
+- Health check: `http://localhost:8000/health`
+- Swagger UI: `http://localhost:8000/docs`
+- AI provider status: `http://localhost:8000/ai/status`
 
-### 3. Frontend Setup (Next.js + Tailwind CSS)
+#### Optional local AI models
 
-Open a **new, separate terminal window** (leave the backend server running) and navigate to the frontend directory:
+Install `pip install -r requirements-ai.txt` (or `pip install -e '.[ai]'`) and enable the models you want in `SIH_artisians_backend/.env`:
+
+```dotenv
+# Regional speech-to-text (faster-whisper)
+ENABLE_LOCAL_WHISPER=true
+WHISPER_MODEL=small
+
+# English <-> Hindi translation (NLLB-200)
+ENABLE_LOCAL_TRANSLATION=true
+TRANSLATION_MODEL=facebook/nllb-200-distilled-600M
+
+# Local multimodal catalog generation (Ollama)
+ENABLE_OLLAMA=true
+OLLAMA_MODEL=gemma3:4b
+OLLAMA_BASE_URL=http://localhost:11434
+```
+
+You can also set `OPENAI_API_KEY` (and optional `OPENAI_BASE_URL`) for hosted OpenAI-compatible inference, or enable Neo4j (`GRAPH_ENABLED=true`) for the optional graph adapter. When Neo4j is off or unreachable, matching falls back to relational queries.
+
+### 3. Frontend (`SIH_artkala_frontend`)
+
+In a second terminal:
 
 ```bash
 cd SIH_artkala_frontend
-```
-
-#### A. Configure API Endpoint
-Create a `.env.local` file pointing to the backend:
-```bash
 echo "NEXT_PUBLIC_API_URL=http://localhost:8000" > .env.local
-```
-
-#### B. Install Node Dependencies
-```bash
 npm install
-```
-
-#### C. Start the Development Server
-```bash
 npm run dev
 ```
 
-Open your browser and visit: **[http://localhost:3000](http://localhost:3000)**
+Open `http://localhost:3000`. (`src/lib/api/apiClient.ts` defaults to `http://localhost:8000` when `NEXT_PUBLIC_API_URL` is unset.)
 
----
+## Frontend routes and workflow
 
+Verified App Router pages in `SIH_artkala_frontend/src/app/`:
 
+- `/` — Storefront landing page, featured crafts, and capability overview.
+- `/auth` — Role selector sign-in/sign-up for Artisan (`/artisan`) or Buyer (`/shop`).
+- `/artisan` — Artisan studio showing active listings, capacity, QC pass rate, and B2B order milestones.
+- `/artisan/products/new` — Photo + voice cataloging flow, AI draft refinement (`POST /products/refine-catalogue`), and pricing estimator.
+- `/business` — Institutional B2B procurement form, cluster matching, and per-artisan capacity allocation.
+- `/business/orders` — Wholesale order status tracker (`all`, `pending`, `on_the_way`, `completed`).
+- `/shop` — Retail catalog with craft and material filters.
+- `/shop/product/[id]` — Product detail, craft provenance, and B2B inquiry.
+- `/shop/artisan/[id]` — Public artisan guild profile and Hunar capability record.
+- `/cart` — Shopping cart and simulated guild order placement.
 
-## 🧪 Testing the Complete Workflow
+## Backend API endpoints
 
-1. **Artisan Cockpit**: Log in as Savita Patil (Maharashtra Bamboo Craft) at `http://localhost:3000/artisan/dashboard`.
-2. **Speak → Sell**: Go to `http://localhost:3000/artisan/add-product`, upload a workbench photo, speak or describe the craft, and let AI generate the catalog draft.
-3. **Capability Twin**: Inspect `http://localhost:3000/artisan/capability` to view the 3-tier timeline (*Claimed 500/mo → Verified 400/mo → Observed 280/mo*).
-4. **B2B Matching & Cluster Commerce**: Go to `http://localhost:3000/b2b/matches` to see how a 2,000-unit enterprise requirement is allocated across 4 village makers.
-5. **Quality Checker**: Inspect batches at `http://localhost:3000/quality-checker/dashboard` using digital 5-point checklists.
+- `GET /health` — Service health status.
+- `GET /ai/status`, `POST /ai/image-enhance`, `POST /ai/transcribe`, `POST /ai/translate`, `POST /ai/extract-product`, `POST /ai/generate-description` — Image processing and AI services.
+- `POST /artisans`, `GET /artisans`, `GET /artisans/{artisan_id}`, `PATCH /artisans/{artisan_id}` — Artisan profiles.
+- `POST /products`, `GET /products`, `GET /products/{product_id}`, `GET /artisans/{artisan_id}/products`, `POST /products/analyze`, `POST /products/refine-catalogue`, `POST /products/{product_id}/confirm` — Product catalog and multimodal drafting.
+- `GET /hunar/{artisan_id}`, `GET /hunar/{artisan_id}/evidence` — Hunar capability twin and evidence history.
+- `POST /buyer/requirements`, `GET /buyer/requirements`, `POST /matching/{requirement_id}`, `POST /clusters/{cluster_id}/allocate` — B2B requirements, matching, and cluster splitting.
+- `POST /orders`, `GET /orders`, `PATCH /orders/{order_id}/status`, `POST /quality/check`, `GET /quality/checks` — Order lifecycle and quality checks.
+- `POST /pricing/estimate`, `POST /pricing/estimate-upload`, `GET /pricing/benchmarks` — Cost-plus and benchmark pricing.
+- `GET /graph/status`, `GET /graph/artisans/{artisan_id}`, `GET /graph/products/{product_id}/relations`, `GET /graph/requirements/{requirement_id}/matches` — Optional Neo4j graph views.
 
----
+## Verification
 
-## 🛠️ Troubleshooting
+Backend tests (`SIH_artisians_backend/`):
 
-| Issue | Resolution |
-| :--- | :--- |
-| `command not found: python3` | Ensure Python 3.11+ is installed and check "Add to PATH" in the installer. |
-| `port 8000 already in use` | Kill the existing process: `lsof -ti :8000 \| xargs kill -9` (Mac/Linux) or specify `--port 8001`. |
-| `port 3000 already in use` | Next.js will prompt to use port `3001` automatically, or free port 3000. |
-| `ModuleNotFoundError: No module named 'app'` | Make sure you execute `uvicorn app.main:app` while inside the `SIH_artisians_backend/` folder. |
-| `Frontend cannot connect to Backend` | Verify that the backend is running on `http://localhost:8000` and `NEXT_PUBLIC_API_URL=http://localhost:8000` exists in `.env.local`. |
-
----
-
-## 📄 License
-Developed for **Smart India Hackathon (SIH26090)**. Distributed under the MIT License.
+```bash
+cd SIH_artisians_backend
+PYTHONPATH=. pytest -q
 ```
+
+Checked in this repository:
+- `7 passed, 1 failed` in `SIH_artisians_backend/tests/`: `test_matching_allocation.py` and `test_real_ai_services.py` pass; `test_api_flow.py::test_vertical_slice_api_flow` currently fails with HTTP `422` because `POST /products` enforces a `description` length of at least 15 characters.
+- `https://art-kala.vercel.app` renders live across `/`, `/artisan`, and `/business` (verified via headless Chrome captures in `docs/screenshots/`).
+
+## Troubleshooting
+
+- `ModuleNotFoundError: No module named 'app'` — Run `uvicorn app.main:app` or `PYTHONPATH=. pytest` from inside `SIH_artisians_backend/`.
+- Port `8000` or `3000` already in use — Free the port (`lsof -ti :8000 | xargs kill -9`) or pass `--port 8001` / `-p 3001`.
+- Frontend cannot reach backend — Confirm `uvicorn` is running on port `8000` and `NEXT_PUBLIC_API_URL=http://localhost:8000` is set in `SIH_artkala_frontend/.env.local`.
+
+## License
+
+Developed for Smart India Hackathon (`SIH26090`). Distributed under the MIT License.
